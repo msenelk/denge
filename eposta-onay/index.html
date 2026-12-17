@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Denge - E-posta onayı</title>
+<style>
+  :root { --zemin:#F4F5F1; --kart:#FFFFFF; --metin:#172536; --metin2:#68737D; --sage:#789B89; --basari:#446555; --hata:#BA1A1A; --cizgi:#E1E4DD; }
+  @media (prefers-color-scheme: dark) {
+    :root { --zemin:#111A24; --kart:#1D2A36; --metin:#E7ECEF; --metin2:#A9B4BC; --sage:#91B5A0; --basari:#91B5A0; --hata:#FFB4AB; --cizgi:#2B3A47; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:24px;
+         background:var(--zemin); color:var(--metin); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { width:100%; max-width:420px; background:var(--kart); border:1px solid var(--cizgi); border-radius:20px; padding:32px 24px; text-align:center; }
+  .isaret { width:64px; height:64px; margin:0 auto 20px; border-radius:50%; display:flex; align-items:center; justify-content:center; }
+  .isaret.ok { background:color-mix(in srgb, var(--sage) 22%, transparent); color:var(--basari); }
+  .isaret.hata { background:color-mix(in srgb, var(--hata) 15%, transparent); color:var(--hata); }
+  .isaret svg { width:32px; height:32px; }
+  h1 { font-size:22px; margin:0 0 12px; }
+  p { margin:0 0 12px; line-height:1.5; color:var(--metin2); }
+  .dugme { display:block; margin:24px 0 0; padding:14px; border-radius:14px; background:var(--metin); color:var(--kart);
+           font-weight:600; text-decoration:none; }
+  .marka { margin-top:24px; font-size:13px; color:var(--metin2); }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div id="isaret" class="isaret ok" aria-hidden="true">
+    <svg id="tik" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+    <svg id="carpi" hidden viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M7 7l10 10M17 7L7 17"/></svg>
+  </div>
+  <h1 id="baslik">E-posta adresin onaylandı</h1>
+  <p id="metin">Denge uygulamasına dönüp e-posta ve şifrenle giriş yapabilirsin.</p>
+  <a id="dugme" class="dugme" href="yasamyonetim://auth-callback" hidden>Uygulamayı aç</a>
+  <div class="marka">Denge</div>
+</main>
+<script>
+(function () {
+  var q = new URLSearchParams(location.search);
+  var h = new URLSearchParams(location.hash.replace(/^#/, ''));
+  function al(k) { return q.get(k) || h.get(k); }
+
+  // Adres çubuğunda kod ve hata ayrıntısı kalmasın.
+  var kod = al('code');
+  var hata = al('error') || al('error_code');
+  var hataKodu = al('error_code') || '';
+  var mesaj = al('message');
+  if (location.search || location.hash) history.replaceState(null, '', location.pathname);
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  if (hata) {
+    $('isaret').className = 'isaret hata';
+    $('tik').hidden = true;
+    $('carpi').hidden = false;
+    if (hataKodu === 'otp_expired') {
+      $('baslik').textContent = 'Bağlantının süresi dolmuş';
+      $('metin').textContent = 'Bu onay bağlantısı artık geçerli değil ya da daha önce kullanılmış. Adresin zaten onaylandıysa uygulamada giriş yapabilirsin; değilse uygulamadan yeni bir onay e-postası iste.';
+    } else {
+      $('baslik').textContent = 'Onay tamamlanamadı';
+      $('metin').textContent = 'Bağlantı işlenirken bir sorun çıktı. Uygulamada giriş yapmayı dene; olmazsa yeni bir onay e-postası iste.';
+    }
+    return;
+  }
+
+  if (mesaj) {
+    // E-posta değişikliğinde iki adres de onaylanmalı; bu ilk onay.
+    $('baslik').textContent = 'İlk onay alındı';
+    $('metin').textContent = 'Değişikliğin tamamlanması için diğer e-posta adresine gelen bağlantıya da tıkla.';
+    return;
+  }
+
+  var android = /Android/i.test(navigator.userAgent);
+  var ios = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+  if (!android && !ios) { $('metin').textContent = 'Telefonundaki Denge uygulamasını açıp e-posta ve şifrenle giriş yapabilirsin.'; return; }
+
+  // Kayıt bu telefonda yapıldıysa uygulama kodla oturumu da açar; değilse yalnız açılır.
+  var yol = 'auth-callback' + (kod ? '?code=' + encodeURIComponent(kod) : '');
+  $('dugme').href = android
+    ? 'intent://' + yol + '#Intent;scheme=yasamyonetim;package=com.yasamyonetim.yasam_yonetim;end'
+    : 'yasamyonetim://' + yol;
+  $('dugme').hidden = false;
+})();
+</script>
+</body>
+</html>
